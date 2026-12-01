@@ -15,6 +15,34 @@ This week you move from drawing on paper to drawing for a machine. The laser cut
   CAD/CAM evidence is required for <ExamLink to="project">Component 2</ExamLink> criterion **C5 (working drawings and plans), worth 10 marks**. The mark scheme asks for evidence that you used digital tools to plan and communicate your design. A screen-captured CAD file plus a photo of a laser-cut part is the standard evidence for this.
 </Callout>
 
+<Activity plan title="CAD file — two parts ready to cut" time="90 min" grouping="Individual at CAD stations" materials={["CAD application (Inkscape / Illustrator / Fusion 360)", "Working sketch from folder", "Sheet size specifications from teacher", "Calipers or rule for measuring existing material"]}>
+
+<Step n={1} title="Setup" who="individual at CAD stations" time="0–15 min" see="laser">
+
+1. Open your CAD application. Set document units to mm and canvas size to your sheet dimensions.
+2. Measure your actual material with calipers. Note the exact thickness: it controls slot dimensions.
+
+</Step>
+
+<Step n={2} title="Draw the parts" who="individual" time="15–70 min" see="laser worked-example help">
+
+1. Draw at least two parts of your product: typically the main structural panels or the base.
+2. Add any internal slots or holes. Apply kerf compensation to slot widths.
+3. Assign all cut lines to the cut layer/colour.
+4. When the software stops you, write the feeling it causes (annoyed, lost, rushed), then find what you do not know and look for the fix before you call the teacher.
+
+</Step>
+
+<Step n={3} title="Nest and check" who="individual" time="70–90 min" see="worked-example">
+
+1. Arrange both parts on the sheet with 5 mm clearance. No overlaps.
+2. Use the dimension tool to verify key dimensions match your design.
+3. Save as SVG or DXF. Screenshot the nested layout and put it in your folder as C5 evidence.
+
+</Step>
+
+</Activity>
+
 <KeyTerms terms={[
   { term: "Vector file", definition: "A digital drawing defined by mathematical paths (lines, curves, polygons) rather than pixels. Vector files can be scaled to any size without losing quality and can be sent directly to a laser cutter or vinyl cutter as cutting paths." },
   { term: "Cut line", definition: "In laser cutting software, a vector line set to the cutting colour (usually red or a specific named layer). The laser follows this path at full power to cut through the material." },
@@ -62,34 +90,6 @@ For laser-cut joints (finger joints, slotted connections):
 
 **Cut lines:** All outlines in red (#FF0000), 0.001 pt stroke. Slot openings at the top of each upright for the horizontal member: slot width = 5.8 mm (6 mm material minus 0.2 mm kerf compensation).
 </WorkedExample>
-
-<Activity plan title="CAD file — two parts ready to cut" time="90 min" grouping="Individual at CAD stations" materials={["CAD application (Inkscape / Illustrator / Fusion 360)", "Working sketch from folder", "Sheet size specifications from teacher", "Calipers or rule for measuring existing material"]}>
-
-<Step n={1} title="Setup" who="individual at CAD stations" time="0–15 min" see="laser">
-
-1. Open your CAD application. Set document units to mm and canvas size to your sheet dimensions.
-2. Measure your actual material with calipers. Note the exact thickness: it controls slot dimensions.
-
-</Step>
-
-<Step n={2} title="Draw the parts" who="individual" time="15–70 min" see="laser worked-example help">
-
-1. Draw at least two parts of your product: typically the main structural panels or the base.
-2. Add any internal slots or holes. Apply kerf compensation to slot widths.
-3. Assign all cut lines to the cut layer/colour.
-4. When the software stops you, write the feeling it causes (annoyed, lost, rushed), then find what you do not know and look for the fix before you call the teacher.
-
-</Step>
-
-<Step n={3} title="Nest and check" who="individual" time="70–90 min" see="worked-example">
-
-1. Arrange both parts on the sheet with 5 mm clearance. No overlaps.
-2. Use the dimension tool to verify key dimensions match your design.
-3. Save as SVG or DXF. Screenshot the nested layout and put it in your folder as C5 evidence.
-
-</Step>
-
-</Activity>
 
 <Support title="Software not cooperating?" id="help" step="2">
 

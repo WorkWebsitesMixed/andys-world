@@ -15,6 +15,35 @@ Last week you built a model and found problems visually. Today you find problems
   <ExamLink to="project">Component 2</ExamLink> criterion **C4 (development, 15 marks)** rewards objective testing — not opinion. "It looks stable" scores nothing. "It held 4.2 kg without deflecting, but tipped at 5.1 kg when the load was placed asymmetrically, so I added a rear brace and re-tested to 5.5 kg" earns marks. The iteration loop — test → modify → re-test — is what C4 is looking for.
 </Callout>
 
+<Activity plan title="Load test + breadboard" time="90 min" grouping="Individual (technician supervises breadboard station)" materials={["Model from Week 4", "Weights (water bottles or book set)", "Ruler / tape measure", "Breadboard kit: battery, switch, resistor, LED", "Camera (phone)"]}>
+
+<Step n={1} title="Load or stability test" who="individual" time="0–45 min" see="testing worked-example help">
+
+1. State your test: spec point, weight, position, pass/fail criterion.
+2. Set up and run the test. Photograph the result.
+3. Record: does it pass or fail? By how much?
+4. If it fails, make one design change and re-test. Record before and after.
+
+</Step>
+
+<Step n={2} title="Breadboard the circuit" who="individual, technician supervises the station" time="45–75 min" see="testing">
+
+1. Using your Term 1 circuit diagram and resistor calculation, build the circuit on a breadboard. Only one kit per station, so agree the turns with the people waiting and hand the kit over reset.
+2. Operate the switch. Does the LED light?
+3. If not: check LED polarity, check connections, check the resistor is not open-circuit.
+4. Note which switch type you chose for your product and confirm it operates as expected in the physical test.
+
+</Step>
+
+<Step n={3} title="Record and tidy" who="individual" time="75–90 min">
+
+1. Write up your test-results table: spec point / test condition / result / pass? / change made.
+2. Note any changes the results call for in your final product.
+
+</Step>
+
+</Activity>
+
 <KeyTerms terms={[
   { term: "Objective testing", definition: "Testing that produces a measurable result — a number, a pass/fail against a specification point — rather than an opinion. 'It held 5 kg without tipping' is objective. 'It seemed stable enough' is not." },
   { term: "Fair test", definition: "A test in which only one variable changes at a time. To test load capacity, you apply a standard weight in a standard position — the same way every time — so results can be compared before and after a design change." },
@@ -59,35 +88,6 @@ Connect them in series on the breadboard. Operate the switch — the LED should 
 
 **Circuit test:** Toggle switch → 470Ω resistor → red LED on 9 V supply. LED lit on first attempt. Switch operates cleanly.
 </WorkedExample>
-
-<Activity plan title="Load test + breadboard" time="90 min" grouping="Individual (technician supervises breadboard station)" materials={["Model from Week 4", "Weights (water bottles or book set)", "Ruler / tape measure", "Breadboard kit: battery, switch, resistor, LED", "Camera (phone)"]}>
-
-<Step n={1} title="Load or stability test" who="individual" time="0–45 min" see="testing worked-example help">
-
-1. State your test: spec point, weight, position, pass/fail criterion.
-2. Set up and run the test. Photograph the result.
-3. Record: does it pass or fail? By how much?
-4. If it fails, make one design change and re-test. Record before and after.
-
-</Step>
-
-<Step n={2} title="Breadboard the circuit" who="individual, technician supervises the station" time="45–75 min" see="testing">
-
-1. Using your Term 1 circuit diagram and resistor calculation, build the circuit on a breadboard. Only one kit per station, so agree the turns with the people waiting and hand the kit over reset.
-2. Operate the switch. Does the LED light?
-3. If not: check LED polarity, check connections, check the resistor is not open-circuit.
-4. Note which switch type you chose for your product and confirm it operates as expected in the physical test.
-
-</Step>
-
-<Step n={3} title="Record and tidy" who="individual" time="75–90 min">
-
-1. Write up your test-results table: spec point / test condition / result / pass? / change made.
-2. Note any changes the results call for in your final product.
-
-</Step>
-
-</Activity>
 
 <Support title="Test not giving clear results?" id="help" step="1">
 
