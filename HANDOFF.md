@@ -12,6 +12,60 @@
 - **Build check:** `npm run build` (runs `astro check` + build) — keep it at
   **0 errors / 0 warnings / 0 hints**. `npm run dev` to preview locally.
 
+## 0f. Latest session (2026-12-03) — Homework page and lesson button, pushed
+- **What:** students hand in homework on the site. "Homework" in the top menu (before Exams) opens `/andys-world/homework`
+  (`src/pages/homework.astro`): Google sign-in (school account), her code (G11B-07, written on the work instead of her name),
+  the open assignments of her grade, upload in 8 MiB parts with resume, receipt codes. `?a=<id>` opens one assignment.
+- **Lesson button:** `src/components/SubmitHomework.astro` (rewritten), called from `LessonLayout.astro` with grade/term/week.
+  It is hidden until the Worker's public route `GET /api/public/assignments/G{grade}-T{term}-W{week}` answers 200, so opening
+  or closing an assignment changes lesson pages with no build or push. Other ids (e.g. a portfolio) appear only on the Homework page.
+- **Backend is outside this repo:** Cloudflare Worker `homework-api` (https://homework-api.marymount-medellin.workers.dev),
+  code, plan and handoff in `../Homework/` (`PLAN.md`, `HANDOFF.md`). Assignments are created from the laptop with
+  `../Homework/downloader/homework.py assignment ...`, never in the site. Settings in `src/lib/site.ts`
+  (`homeworkApi`, `homeworkLabel`, `googleClientId`); route `routes.homework(id)` in `src/lib/url.ts`.
+- **Old Forms WIP is gone:** `submitUrl` (content config), `tools/homework-submissions/*` and the `gray-matter` dev dependency
+  were removed; the notes about it in 0b-0e are history only.
+- **Local test:** `npm run dev -- --port 8000` (localhost:8000 is the origin authorised in Google and the Worker).
+- **Still uncommitted (not mine):** `public/about/`, `src/pages/about.astro`.
+
+## 0e. Latest session (2026-12-01) — Today's plan moved to the top in all T2 lessons, pushed
+- **Done, pushed and live** (commit `d6d28b3`, deploy succeeded; checked on the live G10 T2 w2 page): in all 20 lessons
+  `grade-10/t2-w1..w10` and `grade-11/t2-w1..w10` the `<Activity plan>` block now sits just above `<KeyTerms>`, as in T1.
+- **Why it was wrong:** `b85a630` added the plan title and steps to the T2 Activity blocks but never moved them up.
+- **Same commit** includes Andrés's G10 weighting edits (`t2-w3`, `w5`, `w6`): project folder 20% -> 10%, each quiz 5% -> 10%
+  (Moment 2 stays 30%). This closes the "left uncommitted on purpose" note in 0c for `t2-w3`, `w5` and `w6`.
+- **Still without "Today's plan":** T3 and the older lessons. Correct at the top: G10 T1 w7, w8, w10; G11 T1 w6, w7, w9, w10;
+  G12 T1 w8-w13. Adding it elsewhere means writing steps and timings.
+- **Open:** G10 T2 weights shown on the site add to 90% (M1 20, M2 30, M3 40); the other 10% is not stated in the pages or
+  memory notes checked. Vault lesson notes were NOT regenerated after the move, and Vault/handouts were not checked for the old weights.
+- **Still uncommitted:** homework-submission WIP (staged + `package.json`, `package-lock.json`, `content.config.ts`,
+  `LessonLayout.astro`), `grade-11/t1-w1.mdx`, `grade/11/project.astro`, `public/about/`, `about.astro`, this file.
+  A plain `git commit` would sweep the staged WIP in: use a throwaway index (`GIT_INDEX_FILE`), then
+  `git reset HEAD -- <committed files>` so the real index matches.
+
+## 0d. Homework submission re-design (2026-11-29) — plan only
+- New design replaces the Forms WIP in 0b (which cannot work: Apps Script has no `addFileUploadItem`): upload page storing files
+  in the student's Drive, shared with the school account, downloaded to the laptop, AI-assisted grading. Plan:
+  `../Homework/PLAN.md`. Next: Opus audit, then school IT approval. Nothing built; the old WIP is still uncommitted.
+
+## 0c. Latest session (2026-11-25) — photos for G10 T2 w1-w3, pushed
+- **Done and pushed** (commit `e6924e0`, `main` = `origin/main` at that point): 9 CC/public-domain Wikimedia Commons photos in
+  `public/images/materials/` (pine, birdseye maple, plywood edge, MDF, aluminium extrusions, acrylic cube, carbon fibre weave,
+  thermochromic mug, copper wire coils), credits in `public/images/materials/CREDITS.md` and as `credit`/`creditHref` on each
+  `Figure`. Placed in `grade-10/t2-w1.mdx` (new "What the families look like" section, photo grid + 4 `MoreImages` links),
+  `t2-w2.mdx` (copper wire for ductility + 3 links) and `t2-w3.mdx` (pine/acrylic/MDF + FSC, recycling-symbol and 6Rs links).
+- **Decisions:** hybrid approach: one licensed photo for concepts students must recognise, `MoreImages` (Google Images) link for
+  the long tail, real samples in class for the rest. Photos grid uses an inline-styled `div` (`auto-fit, minmax(15rem, 1fr)`).
+  No photo found (link only): ferrous metals, GRP, Nitinol/shape memory, thermosets, FSC logo (trademark), recycling symbols.
+- **Weak photos worth replacing with own makerspace shots:** copper (factory yard), acrylic (block with a bromine vial inside).
+- **Left uncommitted on purpose:** Andrés's 20%->10% Moment 2 weighting edit in `t2-w3.mdx` (my commit used a throwaway index
+  built from HEAD plus my edits only), plus `t2-w5.mdx`, `t2-w6.mdx` edits and the homework-submission feature (see 0b).
+- **Build:** 0 errors, 0 warnings, 1 hint (deprecated zod call in uncommitted `src/content.config.ts`, not mine).
+- **Next steps:** same treatment for later T2 weeks (w4 making processes, w5 joining, w9 finishing) and other grades once Andrés
+  names the weeks; optional "On the table" lines naming which physical sample to hold up per concept (not added yet).
+- **Commons tips:** its API rate-limits (429) quickly; search with delays and honour `Retry-After`. Always view each image before
+  using it (several top hits were unusable: factory shots, branded signs, watermarks).
+
 ## 0b. Latest session (2026-10-07) — Term 1 re-plan, published
 - **Work now happens on `main`** (branch `replan-t1-w9-12` is retired; its commits are all in `main`). `main` is ahead of
   `origin/main` by local commits that are NOT pushed; push only when Andrés asks. The unfinished homework-submission

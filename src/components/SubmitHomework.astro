@@ -1,0 +1,86 @@
+---
+/**
+ * "Submit homework" button at the end of a lesson page (used by LessonLayout).
+ *
+ * Role: links the lesson to its homework on the Homework page
+ * (src/pages/homework.astro), but only while that homework is open. The site
+ * itself has no list of assignments: they live in the homework-api Worker and
+ * the teacher creates them from the laptop. A lesson's assignment is the one
+ * whose id follows the convention G{grade}-T{term}-W{week}, e.g. G11-T2-W5.
+ *
+ * How it decides: the box is rendered hidden. A small script asks the Worker,
+ * without sign-in, GET /api/public/assignments/<id>. A 200 answer carries the
+ * title and due date and the box appears; anything else (no assignment, not
+ * open yet, closed, Worker unreachable) leaves it hidden, so the lesson looks
+ * exactly as before. Opening, extending or closing an assignment therefore
+ * changes the lesson page with no site build or push.
+ */
+import { site } from '../lib/site';
+import { routes } from '../lib/url';
+
+interface Props {
+  grade: number;
+  term: number;
+  week: number;
+}
+
+const { grade, term, week } = Astro.props;
+const id = `G${grade}-T${term}-W${week}`;
+---
+
+<aside class="submit-homework" data-id={id} data-api={site.homeworkApi} hidden>
+  <a class="submit-btn" href={routes.homework(id)}>
+    <span>Submit homework</span>
+    <span class="arrow" aria-hidden="true">→</span>
+  </a>
+  <p class="submit-note"></p>
+</aside>
+
+<script>
+  // Bundled by Astro and run once per page. Times print in Bogotá time, as announced in class.
+  const box = document.querySelector<HTMLElement>('.submit-homework');
+  if (box) {
+    const { id, api } = box.dataset;
+    fetch(`${api}/api/public/assignments/${encodeURIComponent(id ?? '')}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((a: { title: string; dueAt: number } | null) => {
+        if (!a) return;
+        const due = new Date(a.dueAt).toLocaleString('en-GB', {
+          weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+          timeZone: 'America/Bogota',
+        });
+        const note = box.querySelector('.submit-note');
+        if (note) note.textContent = `${a.title} · due ${due}. Sign in with your school account.`;
+        box.hidden = false;
+      })
+      .catch(() => { /* Worker unreachable: keep the button hidden, the lesson still works */ });
+  }
+</script>
+
+<style>
+  .submit-homework {
+    margin-block: 1.75rem;
+    padding: 1.1rem 1.3rem;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--accent-wash);
+    text-align: center;
+  }
+  .submit-homework[hidden] {
+    display: none;
+  }
+  .submit-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-head);
+    font-weight: 600;
+    font-size: 1.02rem;
+    color: var(--accent);
+  }
+  .submit-note {
+    margin: 0.5rem 0 0;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+  }
+</style>

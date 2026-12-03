@@ -20,6 +20,8 @@ export function url(path: string = ''): string {
 export const routes = {
   home: () => url(),
   about: () => url('about'),
+  /** Homework hand-in page; `id` opens that assignment's panel after sign-in. */
+  homework: (id?: string) => url('homework') + (id ? `?a=${encodeURIComponent(id)}` : ''),
   grade: (g: number | string) => url(`grade/${g}`),
   term: (g: number | string, t: number | string) => url(`grade/${g}/term/${t}`),
   week: (g: number | string, t: number | string, w: number | string) =>

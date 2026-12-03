@@ -1,0 +1,452 @@
+---
+/**
+ * Homework -- the page where students hand in homework (linked from the top menu
+ * and from the "Submit homework" button on lesson pages).
+ *
+ * Role: signs the student in with her school Google account (identity only),
+ * lists the open assignments of her grade with her own status and receipts, and
+ * uploads files to the homework-api Worker in 8 MiB parts. The site itself knows
+ * nothing about assignments: they live in the Worker's database and the teacher
+ * creates them from the laptop (Homework/downloader/homework.py), so a new
+ * assignment never needs a site change.
+ *
+ * `?a=<assignment id>` opens that assignment's panel after sign-in; the lesson
+ * button (src/components/SubmitHomework.astro) links here that way.
+ *
+ * How an upload works (server side: Homework/homework-api/src/student.js):
+ *   1. Every file is read once in 8 MiB slices and each slice is hashed
+ *      (SHA-256). The hashes go to the server when the upload starts; they fix
+ *      the content at that moment and let the teacher's laptop prove later that
+ *      its copy is exact.
+ *   2. Parts are sent one by one. A failed part is retried with growing waits;
+ *      after that the page pauses and offers "Try again", which asks the server
+ *      which parts arrived and sends only the rest. The same happens after a
+ *      reload: the unfinished upload is remembered in localStorage.
+ *   3. Only when the server confirms does the page show the receipt code.
+ *
+ * The script is `is:inline` (plain JavaScript, not bundled) so it can be read as
+ * it runs; it reads the Worker address and Google client id from data
+ * attributes on the page, which come from src/lib/site.ts.
+ * Google's sign-in script loads on this page only, so lesson pages stay light.
+ *
+ * Local test: `npm run dev -- --port 8000`, because http://localhost:8000 is the
+ * origin already authorised in the Google client and the Worker.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../lib/site';
+
+---
+
+<BaseLayout title="Homework" description="Hand in your Design & Technology homework.">
+  <div class="page-narrow container hw" data-api={site.homeworkApi} data-client={site.googleClientId}>
+    <header class="hero">
+      <span class="eyebrow">Homework</span>
+      <h1 class="glow-text">Hand in your work</h1>
+      <p class="lede muted" id="hw-who">Sign in with your school Google account (@marymount.edu.co).</p>
+    </header>
+
+    <p class="hw-code" id="hw-code" hidden>
+      Your code is <strong id="hw-code-value"></strong>. Write it on your work instead of your name
+      (cover page, header, photos of your notebook).
+    </p>
+
+    <div id="hw-signin"></div>
+    <p class="hw-bad" id="hw-error" role="alert"></p>
+
+    <section id="hw-list" aria-live="polite"></section>
+
+    <section class="hw-card" id="hw-panel" hidden>
+      <h2 id="hw-panel-title"></h2>
+      <p class="muted" id="hw-panel-rules"></p>
+      <input type="file" id="hw-picker" multiple />
+      <ul class="hw-files" id="hw-chosen"></ul>
+      <div class="hw-row">
+        <button type="button" class="hw-btn" id="hw-go" disabled>Upload</button>
+        <button type="button" class="hw-btn secondary" id="hw-cancel">Close</button>
+      </div>
+      <div id="hw-progress" hidden>
+        <p class="muted" id="hw-stage"></p>
+        <progress id="hw-bar" max="1" value="0"></progress>
+        <button type="button" class="hw-btn secondary" id="hw-retry" hidden>Try again</button>
+      </div>
+      <div id="hw-done" hidden>
+        <p class="hw-ok"><strong>Received.</strong> Write down your receipt code:</p>
+        <p class="hw-receipt" id="hw-receipt"></p>
+        <p class="muted" id="hw-done-note"></p>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script is:inline src="https://accounts.google.com/gsi/client" async defer></script>
+
+<script is:inline>
+'use strict';
+
+// ---------- settings (from src/lib/site.ts, via data attributes) ----------
+const ROOT = document.querySelector('.hw');
+const API = ROOT.dataset.api;
+const CLIENT_ID = ROOT.dataset.client;
+
+// ---------- limits ----------
+const PART_RETRIES = 5;          // tries per part before pausing for the student
+const IMAGE_MAX_SIDE = 2000;     // converted photos: enough to read handwriting, far smaller than 12 MP
+const PART = 8 * 1024 * 1024;    // must equal PART_SIZE in homework-api/src/student.js
+const WANTED = new URLSearchParams(location.search).get('a');   // assignment to open, from a lesson button
+
+const $ = (id) => document.getElementById('hw-' + id);
+let session = null;              // our upload session (3 h), not Google's token
+let assignments = [];
+let current = null;              // the assignment whose panel is open
+let chosen = [];                 // File objects ready to upload
+let busy = false;                // false | true (uploading) | 'paused'
+let job = null;                  // {assignment, files, submissionId}
+let wantedShown = false;         // the ?a= panel opens once, not after every reload of the list
+
+// ---------- API helper ----------
+
+/** Calls the Worker. Throws an Error whose `.code` is the server's error code. */
+async function api(method, path, { json, raw } = {}) {
+  const headers = {};
+  if (session) { headers.Authorization = 'Bearer ' + session; }
+  let body;
+  if (raw !== undefined) { body = raw; }
+  // text/plain keeps the request "simple" for CORS; the Worker parses it as JSON anyway.
+  else if (json !== undefined) { body = JSON.stringify(json); headers['Content-Type'] = 'text/plain'; }
+  const resp = await fetch(API + path, { method, headers, body });
+  let data = {};
+  try { data = await resp.json(); } catch (e) { /* not JSON: network or proxy error */ }
+  if (!resp.ok || data.success === false) {
+    const err = new Error(data.error || ('Server error ' + resp.status));
+    err.code = data.code || 'http_' + resp.status;
+    err.status = resp.status;
+    throw err;
+  }
+  return data;
+}
+
+function showError(msg) { $('error').textContent = msg || ''; }
+
+function fmtSize(bytes) {
+  return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+}
+// Times print in Bogotá time whatever the device's clock zone, so they match what the teacher announced.
+function fmtTime(ms) {
+  return new Date(ms).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short',
+    hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' });
+}
+
+// ---------- sign-in ----------
+
+// The Google script loads async; `load` fires after it, so `google` exists here.
+window.addEventListener('load', () => {
+  const google = window.google;
+  if (!google) { showError('Google sign-in did not load. Check your connection and reload the page.'); return; }
+  google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onGoogle, auto_select: false, hd: 'marymount.edu.co' });
+  google.accounts.id.renderButton($('signin'), { type: 'standard', theme: 'outline', size: 'large', text: 'sign_in_with', width: 280 });
+});
+
+async function onGoogle(response) {
+  showError('');
+  try {
+    const data = await api('POST', '/api/login', { json: { idToken: response.credential } });
+    session = data.session;
+    $('who').textContent = data.student.name + ' · Grade ' + data.student.grade + data.student.section;
+    // The code replaces her name on the work, so it can be graded without names (PLAN.md, privacy).
+    $('code-value').textContent = data.student.code;
+    $('code').hidden = false;
+    $('signin').hidden = true;
+    await loadAssignments();
+    // A sign-in in the middle of an upload (session expired) continues it.
+    if (busy === 'paused') { resumeUpload(); }
+  } catch (e) { showError(e.message); }
+}
+
+// ---------- assignment list ----------
+
+async function loadAssignments() {
+  const data = await api('GET', '/api/assignments');
+  assignments = data.assignments;
+  const box = $('list');
+  box.replaceChildren();
+  if (!assignments.length) {
+    const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No assignments are open for your grade.';
+    box.append(p);
+  }
+  for (const a of assignments) {
+    const card = document.createElement('div'); card.className = 'hw-card';
+    const h = document.createElement('h2'); h.textContent = a.title;
+    const due = document.createElement('p'); due.className = 'muted';
+    due.textContent = 'Due ' + fmtTime(a.dueAt) + (a.open ? '' : ' · closed');
+    const status = document.createElement('p');
+    const latest = a.versions[0];
+    if (latest) {
+      status.className = latest.late ? 'hw-warn' : 'hw-ok';
+      status.textContent = 'Submitted (version ' + latest.version + ', ' + fmtTime(latest.completedAt) + ')' +
+        (latest.late ? ' · late' : '') + ' · receipt ' + latest.receipt;
+    } else {
+      status.className = Date.now() > a.dueAt ? 'hw-bad' : 'muted';
+      status.textContent = a.inProgress ? 'Upload not finished' : 'Not submitted yet';
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'hw-btn';
+    btn.textContent = latest ? 'Submit a new version' : 'Submit';
+    btn.disabled = !a.open || a.versions.length >= a.maxVersions;
+    btn.addEventListener('click', () => openPanel(a));
+    card.append(h, due, status, btn);
+    box.append(card);
+  }
+  // Arrived from a lesson button: open that assignment straight away (once).
+  if (WANTED && !wantedShown && !busy) {
+    wantedShown = true;
+    const a = assignments.find((x) => x.id === WANTED);
+    if (a && a.open && a.versions.length < a.maxVersions) { openPanel(a); }
+    else if (!a) { showError('That assignment is not open for your grade. Your open assignments are listed below.'); }
+  }
+}
+
+function openPanel(a) {
+  if (busy) { return; }
+  current = a; chosen = [];
+  $('panel-title').textContent = a.title;
+  $('panel-rules').textContent = 'Up to ' + a.maxFiles + ' files, ' + a.maxMb + ' MB each: ' +
+    a.accept.map((x) => x.toUpperCase()).join(', ') + '. iPhone photos (HEIC) are converted to JPG when your browser can.';
+  const exts = a.accept.map((x) => '.' + x);
+  if (a.accept.includes('jpg')) { exts.push('.heic', '.heif'); }
+  $('picker').accept = exts.join(',');
+  $('picker').value = '';
+  $('chosen').replaceChildren();
+  $('go').disabled = true;
+  $('progress').hidden = true; $('done').hidden = true;
+  $('panel').hidden = false;
+  $('panel').scrollIntoView({ behavior: 'smooth' });
+}
+
+$('cancel').addEventListener('click', () => { if (!busy) { $('panel').hidden = true; } });
+
+// ---------- choosing files ----------
+
+/**
+ * Converts a HEIC/HEIF photo to JPEG through the browser's own decoder.
+ * Safari on iPhone and Mac can decode HEIC; most other browsers cannot, and
+ * then the student is asked for a JPG (the iPhone "Most Compatible" camera setting).
+ */
+async function heicToJpeg(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.88));
+  if (!blob) { throw new Error('no blob'); }
+  return new File([blob], file.name.replace(/\.(heic|heif)$/i, '') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified });
+}
+
+// Checks the chosen files against the assignment's rules before anything is sent.
+$('picker').addEventListener('change', async () => {
+  showError('');
+  const a = current;
+  const out = []; const problems = [];
+  for (const original of $('picker').files) {
+    let f = original;
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    if (ext === 'heic' || ext === 'heif') {
+      try { f = await heicToJpeg(f); }
+      catch (e) { problems.push(original.name + ': this browser cannot convert iPhone photos. Send it as JPG or PDF.'); continue; }
+    }
+    const e2 = (f.name.split('.').pop() || '').toLowerCase();
+    if (!a.accept.includes(e2)) { problems.push(f.name + ': type not accepted'); continue; }
+    if (f.size === 0) { problems.push(f.name + ': the file is empty'); continue; }
+    if (f.size > a.maxMb * 1048576) { problems.push(f.name + ': larger than ' + a.maxMb + ' MB'); continue; }
+    out.push(f);
+  }
+  if (out.length > a.maxFiles) { problems.push('Choose at most ' + a.maxFiles + ' files'); out.length = 0; }
+  chosen = out;
+  const ul = $('chosen'); ul.replaceChildren();
+  for (const f of chosen) { const li = document.createElement('li'); li.textContent = f.name + ' (' + fmtSize(f.size) + ')'; ul.append(li); }
+  showError(problems.join(' · '));
+  $('go').disabled = chosen.length === 0;
+});
+
+// ---------- uploading ----------
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const toHex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+
+/** Hashes each 8 MiB slice of a file. Reads one slice at a time, so a 300 MB file never sits in memory whole. */
+async function hashParts(file, partSize, onSlice) {
+  const out = [];
+  for (let off = 0; off < file.size; off += partSize) {
+    const buf = await file.slice(off, off + partSize).arrayBuffer();
+    out.push(toHex(await crypto.subtle.digest('SHA-256', buf)));
+    onSlice(Math.min(partSize, file.size - off));
+  }
+  return out;
+}
+
+// What the page remembers about an unfinished upload, so a reload can resume it.
+const memoryKey = (a) => 'homework-upload-' + a.id;
+
+$('go').addEventListener('click', startUpload);
+$('retry').addEventListener('click', () => resumeUpload());
+// Warn before leaving while bytes are moving; a paused upload is safe to leave (it resumes).
+window.addEventListener('beforeunload', (e) => { if (busy === true) { e.preventDefault(); } });
+
+async function startUpload() {
+  if (busy || !chosen.length) { return; }
+  busy = true; showError('');
+  $('go').disabled = true; $('picker').disabled = true;
+  $('progress').hidden = false; $('retry').hidden = true; $('done').hidden = true;
+  try {
+    // 1. Hash every part (the server needs them before the first byte).
+    const total = chosen.reduce((s, f) => s + f.size, 0);
+    let read = 0;
+    $('stage').textContent = 'Checking your files…';
+    const hashed = [];
+    for (const f of chosen) {
+      hashed.push({ name: f.name, size: f.size, partHashes: await hashParts(f, PART, (n) => { read += n; $('bar').value = read / total; }) });
+    }
+    // 2. Resume the same files if this browser left them half-uploaded; otherwise start fresh.
+    const signature = JSON.stringify(hashed);
+    let remembered = null;
+    try { remembered = JSON.parse(localStorage.getItem(memoryKey(current)) || 'null'); } catch (e) { remembered = null; }
+    let submissionId = null;
+    if (remembered && remembered.signature === signature) {
+      try {
+        const st = await api('GET', '/api/submissions/' + remembered.submissionId);
+        if (st.status === 'uploading') { submissionId = st.submissionId; }
+      } catch (e) { /* gone: start fresh */ }
+    }
+    if (!submissionId) {
+      const started = await api('POST', '/api/submissions', { json: { assignmentId: current.id, files: hashed } });
+      submissionId = started.submissionId;
+      localStorage.setItem(memoryKey(current), JSON.stringify({ submissionId, signature }));
+    }
+    job = { assignment: current, files: chosen.slice(), submissionId };
+    await sendParts();
+  } catch (e) { pause(e); }
+}
+
+/** Continues the current job after a pause (network loss or an expired sign-in). */
+async function resumeUpload() {
+  // Failed before the server created the submission: start from the beginning.
+  if (!job) { busy = false; return startUpload(); }
+  busy = true; showError(''); $('retry').hidden = true;
+  try { await sendParts(); } catch (e) { pause(e); }
+}
+
+/** Asks the server what arrived, sends the missing parts, then completes. */
+async function sendParts() {
+  const st = await api('GET', '/api/submissions/' + job.submissionId);
+  if (st.status === 'complete') { return finished(st); }
+  if (st.status !== 'uploading') { throw Object.assign(new Error('This upload was cancelled. Choose the files again.'), { code: 'restart' }); }
+  const total = st.files.reduce((s, f) => s + f.size, 0);
+  let sent = 0;
+  for (const f of st.files) { sent += f.received.reduce((s, n) => s + partLength(f, st.partSize, n), 0); }
+  $('stage').textContent = 'Uploading…';
+  for (const f of st.files) {
+    const file = job.files[f.idx - 1];
+    for (let n = 1; n <= f.partCount; n++) {
+      if (f.received.includes(n)) { continue; }
+      const blob = file.slice((n - 1) * st.partSize, n * st.partSize);
+      await sendOnePart(f.fileId, n, blob);
+      sent += blob.size;
+      $('bar').value = sent / total;
+      $('stage').textContent = 'Uploading… ' + Math.floor(100 * sent / total) + '% (' + fmtSize(sent) + ' of ' + fmtSize(total) + ')';
+    }
+  }
+  $('stage').textContent = 'Finishing…';
+  const done = await api('POST', '/api/submissions/' + job.submissionId + '/complete');
+  finished(done);
+}
+
+function partLength(f, partSize, n) { return n < f.partCount ? partSize : f.size - partSize * (f.partCount - 1); }
+
+/** Sends one part, retrying with waits of 1, 2, 4, 8 s. Errors that a retry cannot fix are thrown at once. */
+async function sendOnePart(fileId, n, blob) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await api('PUT', '/api/files/' + fileId + '/parts/' + n, { raw: blob }); }
+    catch (e) {
+      const permanent = e.status && e.status !== 429 && e.status < 500 && e.code !== 'bad_length';
+      if (permanent || attempt >= PART_RETRIES) { throw e; }
+      await sleep(1000 * 2 ** (attempt - 1));
+    }
+  }
+}
+
+function finished(result) {
+  busy = false;
+  localStorage.removeItem(memoryKey(job.assignment));
+  $('bar').value = 1; $('stage').textContent = '';
+  $('receipt').textContent = result.receipt;
+  $('done-note').textContent = 'Version ' + result.version + (result.late ? ' · marked late' : ' · on time') +
+    '. It also appears in your list above.';
+  $('done').hidden = false; $('picker').disabled = false;
+  job = null;
+  loadAssignments().catch(() => {});
+}
+
+/** Stops the upload and tells the student what to do; parts already sent are kept. */
+function pause(e) {
+  if (e.code === 'session_expired' || e.code === 'unauthorized') {
+    busy = 'paused'; session = null; $('signin').hidden = false;
+    showError('Your sign-in expired. Sign in again and the upload continues where it stopped.');
+    return;
+  }
+  if (e.code === 'restart' || e.code === 'expired' || e.code === 'not_uploading') {
+    busy = false; job = null; localStorage.removeItem(memoryKey(current));
+    $('picker').disabled = false; $('go').disabled = chosen.length === 0;
+    showError(e.message); return;
+  }
+  if (!e.status || e.status >= 500 || e.status === 429 || e.code === 'bad_length' || e.code === 'parts_missing') {
+    busy = 'paused'; $('retry').hidden = false;
+    showError('The connection failed. Your progress is saved: press "Try again" (or reload the page and choose the same files).');
+    return;
+  }
+  // A rule was broken (too big, closed, too many versions): nothing to resume.
+  busy = false; job = null; $('picker').disabled = false; $('go').disabled = chosen.length === 0;
+  showError(e.message);
+}
+</script>
+
+<style>
+  .hero { margin: 1.5rem 0 1rem; }
+  .hero h1 { margin: 0.4rem 0 0.6rem; }
+  /* Cards and buttons use the theme variables, so Dark, Warm and High contrast all work. */
+  .hw :global(.hw-card) {
+    padding: 1rem 1.2rem;
+    margin: 1rem 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-1);
+  }
+  .hw :global(.hw-card h2) { font-size: 1.15rem; margin: 0 0 0.25rem; }
+  .hw :global(.hw-btn) {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+  }
+  .hw :global(.hw-btn.secondary) { background: transparent; color: var(--accent); }
+  .hw :global(.hw-btn:disabled) { opacity: 0.5; cursor: default; }
+  .hw-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+  .hw :global(.hw-ok) { color: var(--ok); }
+  .hw :global(.hw-warn) { color: var(--warn); }
+  .hw :global(.hw-bad) { color: var(--bad); }
+  .hw-files { padding-left: 1.1rem; margin: 0.5rem 0; }
+  progress { width: 100%; height: 1rem; }
+  .hw-receipt { font: 600 1.6rem/1.2 var(--font-mono); letter-spacing: 0.08em; }
+  [hidden] { display: none !important; }
+  #hw-signin { margin: 1rem 0; }
+  .hw-code {
+    padding: 0.7rem 1rem;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--accent-wash);
+  }
+  .hw-code strong { font-family: var(--font-mono); letter-spacing: 0.05em; }
+</style>
