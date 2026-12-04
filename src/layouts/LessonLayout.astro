@@ -27,7 +27,7 @@ import Section from '../components/Section.astro';
 import Support from '../components/Support.astro';
 import Extension from '../components/Extension.astro';
 import ExamLink from '../components/ExamLink.astro';
-import SubmitHomework from '../components/SubmitHomework.astro';
+import SubmitWork from '../components/SubmitWork.astro';
 import WeekLink from '../components/WeekLink.astro';
 import Figure from '../components/Figure.astro';
 import Formula from '../components/Formula.astro';
@@ -144,7 +144,7 @@ const crumbs = [
     <div class="lesson-body">
       <Content components={mdxComponents} />
       {/* Shows itself only while this lesson's assignment (G{grade}-T{term}-W{week}) is open. */}
-      <SubmitHomework grade={grade} term={term} week={week} />
+      <SubmitWork grade={grade} term={term} week={week} />
     </div>
 
     <PrevNext prev={prev} next={next} />

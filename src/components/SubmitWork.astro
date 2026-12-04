@@ -1,9 +1,9 @@
 ---
 /**
- * "Submit homework" button at the end of a lesson page (used by LessonLayout).
+ * "Submit your work" button at the end of a lesson page (used by LessonLayout).
  *
- * Role: links the lesson to its homework on the Homework page
- * (src/pages/homework.astro), but only while that homework is open. The site
+ * Role: links the lesson to its assignment on the Submissions page
+ * (src/pages/submissions.astro), but only while that assignment is open. The site
  * itself has no list of assignments: they live in the homework-api Worker and
  * the teacher creates them from the laptop. A lesson's assignment is the one
  * whose id follows the convention G{grade}-T{term}-W{week}, e.g. G11-T2-W5.
@@ -28,9 +28,9 @@ const { grade, term, week } = Astro.props;
 const id = `G${grade}-T${term}-W${week}`;
 ---
 
-<aside class="submit-homework" data-id={id} data-api={site.homeworkApi} hidden>
-  <a class="submit-btn" href={routes.homework(id)}>
-    <span>Submit homework</span>
+<aside class="submit-work" data-id={id} data-api={site.submissionsApi} hidden>
+  <a class="submit-btn" href={routes.submissions(id)}>
+    <span>Submit your work</span>
     <span class="arrow" aria-hidden="true">→</span>
   </a>
   <p class="submit-note"></p>
@@ -38,7 +38,7 @@ const id = `G${grade}-T${term}-W${week}`;
 
 <script>
   // Bundled by Astro and run once per page. Times print in Bogotá time, as announced in class.
-  const box = document.querySelector<HTMLElement>('.submit-homework');
+  const box = document.querySelector<HTMLElement>('.submit-work');
   if (box) {
     const { id, api } = box.dataset;
     fetch(`${api}/api/public/assignments/${encodeURIComponent(id ?? '')}`)
@@ -58,7 +58,7 @@ const id = `G${grade}-T${term}-W${week}`;
 </script>
 
 <style>
-  .submit-homework {
+  .submit-work {
     margin-block: 1.75rem;
     padding: 1.1rem 1.3rem;
     border: 1px solid var(--accent);
@@ -66,7 +66,7 @@ const id = `G${grade}-T${term}-W${week}`;
     background: var(--accent-wash);
     text-align: center;
   }
-  .submit-homework[hidden] {
+  .submit-work[hidden] {
     display: none;
   }
   .submit-btn {

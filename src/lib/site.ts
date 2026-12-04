@@ -15,11 +15,12 @@ export const site = {
     'https://workwebsitesmixed.github.io/exam-grader/grader.html?src=https://script.google.com/macros/s/AKfycbyeQbG1xIFVgK6XNeZ1iECYOBll4rv4zrICDPMcj2xGQwhUNvPhkGJN-gAWD4D5M9KeDQ/exec',
   examsLabel: 'Exams',
 
-  /** Homework uploads: the homework-api Cloudflare Worker (see ../Homework/PLAN.md).
-   *  The Homework page signs students in and uploads to it; lesson pages ask it,
+  /** Submissions (student uploads): the homework-api Cloudflare Worker (see
+   *  ../Homework/PLAN.md; the internal names keep "homework"). The Submissions
+   *  page signs students in and uploads to it; lesson pages ask it,
    *  without sign-in, whether their assignment is open. */
-  homeworkApi: 'https://homework-api.marymount-medellin.workers.dev',
-  homeworkLabel: 'Homework',
+  submissionsApi: 'https://homework-api.marymount-medellin.workers.dev',
+  submissionsLabel: 'Submissions',
   /** Google sign-in client (identity only). Shared with exam-grader; its authorised
    *  origins are https://workwebsitesmixed.github.io and http://localhost:8000. */
   googleClientId: '878760918876-psduvcg9tsudtggqoqk0cf02n63d5mou.apps.googleusercontent.com',

@@ -1,7 +1,8 @@
 ---
 /**
- * Homework -- the page where students hand in homework (linked from the top menu
- * and from the "Submit homework" button on lesson pages).
+ * Submissions -- the page where students hand in their work (linked from the top
+ * menu and from the "Submit your work" button on lesson pages). Internal names
+ * (Worker homework-api, folder ../Homework, homework.py) keep the old word.
  *
  * Role: signs the student in with her school Google account (identity only),
  * lists the open assignments of her grade with her own status and receipts, and
@@ -11,7 +12,7 @@
  * assignment never needs a site change.
  *
  * `?a=<assignment id>` opens that assignment's panel after sign-in; the lesson
- * button (src/components/SubmitHomework.astro) links here that way.
+ * button (src/components/SubmitWork.astro) links here that way.
  *
  * How an upload works (server side: Homework/homework-api/src/student.js):
  *   1. Every file is read once in 8 MiB slices and each slice is hashed
@@ -37,10 +38,10 @@ import { site } from '../lib/site';
 
 ---
 
-<BaseLayout title="Homework" description="Hand in your Design & Technology homework.">
-  <div class="page-narrow container hw" data-api={site.homeworkApi} data-client={site.googleClientId}>
+<BaseLayout title="Submissions" description="Hand in your Design & Technology work.">
+  <div class="page-narrow container hw" data-api={site.submissionsApi} data-client={site.googleClientId}>
     <header class="hero">
-      <span class="eyebrow">Homework</span>
+      <span class="eyebrow">Submissions</span>
       <h1 class="glow-text">Hand in your work</h1>
       <p class="lede muted" id="hw-who">Sign in with your school Google account (@marymount.edu.co).</p>
     </header>
@@ -285,7 +286,7 @@ async function hashParts(file, partSize, onSlice) {
 }
 
 // What the page remembers about an unfinished upload, so a reload can resume it.
-const memoryKey = (a) => 'homework-upload-' + a.id;
+const memoryKey = (a) => 'submission-upload-' + a.id;
 
 $('go').addEventListener('click', startUpload);
 $('retry').addEventListener('click', () => resumeUpload());

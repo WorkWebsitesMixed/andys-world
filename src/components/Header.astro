@@ -30,10 +30,10 @@ const currentPath = Astro.url.pathname;
         Skills
       </a>
       <a
-        href={routes.homework()}
-        class:list={['extra', { active: currentPath.includes('/homework') }]}
+        href={routes.submissions()}
+        class:list={['extra', { active: currentPath.includes('/submissions') }]}
       >
-        {site.homeworkLabel}
+        {site.submissionsLabel}
       </a>
       <a class="exams" href={site.examsUrl} target="_blank" rel="noopener">
         {site.examsLabel} <span aria-hidden="true">↗</span>

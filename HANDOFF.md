@@ -12,6 +12,11 @@
 - **Build check:** `npm run build` (runs `astro check` + build) — keep it at
   **0 errors / 0 warnings / 0 hints**. `npm run dev` to preview locally.
 
+## 0g. 2026-12-04 — "Homework" renamed "Submissions" (not yet committed)
+- Menu label `site.submissionsLabel`, page `src/pages/submissions.astro` (was `homework.astro`), route `routes.submissions(id)`,
+  button `src/components/SubmitWork.astro` ("Submit your work", was `SubmitHomework.astro`), `site.submissionsApi`.
+  Files moved with `git mv`. The Worker URL keeps `homework-api` (internal). Build 0/0/0.
+
 ## 0f. Latest session (2026-12-03) — Homework page and lesson button, pushed
 - **What:** students hand in homework on the site. "Homework" in the top menu (before Exams) opens `/andys-world/homework`
   (`src/pages/homework.astro`): Google sign-in (school account), her code (G11B-07, written on the work instead of her name),
